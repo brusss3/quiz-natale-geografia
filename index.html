@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Il quiz di Natale spaziale 🌺</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { min-height: 100svh; display: grid; place-items: center; padding: 16px; overflow-x: hidden;
+         font-family: system-ui, sans-serif; color: #233; background: linear-gradient(160deg, #16437a, #0b1f45); }
+  main { width: 100%; max-width: 440px; background: #fffaf0; border-radius: 22px; padding: 24px 20px;
+         border-top: 8px solid #c2255c; text-align: center; box-shadow: 0 14px 40px #0007; animation: pop .35s ease-out; }
+  h1 { font: 700 1.6rem/1.25 Georgia, serif; color: #16437a; }
+  h2 { font: 700 1.3rem/1.35 Georgia, serif; margin: 14px 0 18px; }
+  p { margin: 12px 0; line-height: 1.5; }
+  .big { font-size: 4.5rem; line-height: 1.2; margin: 8px 0; animation: wobble 1.6s ease-in-out infinite; }
+  .bar { height: 10px; background: #eadfca; border-radius: 9px; overflow: hidden; margin: 8px 0; }
+  .bar i { display: block; height: 100%; background: #c2255c; transition: width .4s; }
+  button { display: block; width: 100%; min-height: 56px; margin-top: 12px; padding: 12px; font: 600 1.05rem system-ui, sans-serif;
+           border-radius: 14px; border: 2px solid #d9c9a8; background: #fff; color: #233; cursor: pointer; touch-action: manipulation; }
+  button:active { transform: scale(.97); }
+  button:disabled { cursor: default; }
+  button.go { background: #c2255c; border-color: #c2255c; color: #fff; }
+  button.ok { background: #1f7a4d; border-color: #1f7a4d; color: #fff; animation: pop .35s; }
+  button.ko { background: #c2255c; border-color: #c2255c; color: #fff; animation: shake .4s; }
+  textarea { width: 100%; font: 1rem system-ui, sans-serif; padding: 12px; border-radius: 14px; border: 2px solid #d9c9a8; }
+  .big svg { width: 130px; height: 130px; vertical-align: middle; }
+  .fall { position: fixed; top: -30px; pointer-events: none; animation: fall linear forwards; }
+  @keyframes pop { from { transform: scale(.92); opacity: 0; } }
+  @keyframes shake { 25% { transform: translateX(-10px); } 75% { transform: translateX(10px); } }
+  @keyframes wobble { 50% { transform: rotate(8deg) scale(1.06); } }
+  @keyframes fall { to { transform: translateY(110vh) rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } .fall { display: none; } }
+</style>
+</head>
+<body>
+<main id="app" aria-live="polite"></main>
+<script>
+// [domanda, risposte, indice giusto (-1 = nessuna), battuta se giusta]
+// [domanda, risposte, indice giusto, battuta]
+const Q = [
+  ["Qual è la capitale della Francia?", ["Lione", "Parigi", "Marsiglia", "Nizza"], 1, "Partenza a razzo 🚀"],
+  ["Qual è il fiume più lungo d'Italia?", ["Tevere", "Arno", "Po", "Adige"], 2, "Scorre tutto liscio 🌊"],
+  ["Qual è la capitale della Spagna?", ["Madrid", "Barcellona", "Siviglia", "Valencia"], 0, "¡Olé! 💃"],
+  ["Qual è la montagna più alta delle Alpi?", ["Cervino", "Monte Rosa", "Gran Paradiso", "Monte Bianco"], 3, "In vetta! 🏔️"],
+  ["Quale vulcano si trova in Sicilia?", ["Vesuvio", "Etna", "Monviso", "Monte Amiata"], 1, "Che fuoco 🌋"],
+  ["In quale continente si trova l'Egitto?", ["Asia", "Europa", "Africa", "Oceania"], 2, "Piramidale! 🐫"],
+  ["Qual è la capitale del Portogallo?", ["Lisbona", "Porto", "Coimbra", "Faro"], 0, "Sei a metà strada... anzi, oltre! ✨"],
+  ["In quale oceano si trovano le isole Hawaii?", ["Atlantico", "Indiano", "Artico", "Pacifico"], 3, "Aloha! 🌺"],
+  ["Qual è la capitale dell'Australia?", ["Sydney", "Canberra", "Melbourne", "Perth"], 1, "Questa era un trabocchetto 🦘"],
+  ["Ultima! Qual è la capitale del Canada?", ["Toronto", "Montréal", "Ottawa", "Vancouver"], 2, "SPAZIALE! 🛸"],
+];
+
+// mascotte originale: alieno blu con cappello di Natale
+const MASCOT = `<svg viewBox="0 0 120 120" role="img" aria-label="Alieno blu con cappello di Natale">
+  <ellipse cx="60" cy="74" rx="42" ry="40" fill="#4a90e2"/><ellipse cx="60" cy="90" rx="24" ry="20" fill="#bfe0ff"/>
+  <circle cx="17" cy="62" r="11" fill="#4a90e2"/><circle cx="103" cy="62" r="11" fill="#4a90e2"/>
+  <circle cx="45" cy="64" r="10" fill="#fff"/><circle cx="75" cy="64" r="10" fill="#fff"/>
+  <circle cx="47" cy="66" r="5" fill="#123"/><circle cx="73" cy="66" r="5" fill="#123"/>
+  <path d="M46 82q14 12 28 0" fill="none" stroke="#123" stroke-width="3" stroke-linecap="round"/>
+  <path d="M28 46Q50-4 98 30L90 46Z" fill="#d6303a"/><rect x="25" y="39" width="70" height="12" rx="6" fill="#fff"/><circle cx="99" cy="31" r="8" fill="#fff"/>
+</svg>`;
+
+const app = document.getElementById("app");
+
+function show(html) {
+  app.innerHTML = html;
+  app.style.animation = "none"; void app.offsetWidth; app.style.animation = ""; // riavvia l'animazione
+}
+
+function rain(emoji, n) {
+  for (let i = 0; i < n; i++) {
+    const e = document.createElement("span");
+    e.className = "fall"; e.textContent = emoji[i % emoji.length]; e.setAttribute("aria-hidden", "true");
+    e.style.left = Math.random() * 95 + "vw";
+    e.style.fontSize = 14 + Math.random() * 18 + "px";
+    e.style.animationDuration = 2 + Math.random() * 3 + "s";
+    e.style.animationDelay = Math.random() + "s";
+    e.onanimationend = () => e.remove();
+    document.body.appendChild(e);
+  }
+}
+
+function button(text, onclick, cls = "go") {
+  const b = document.createElement("button");
+  b.textContent = text; b.className = cls; b.onclick = () => onclick(b);
+  app.appendChild(b);
+  return b;
+}
+
+function start() {
+  show(`<div class="big">${MASCOT}</div><h1>Il quiz di Natale spaziale 🌺</h1>
+    <p>Ciao Eleonora! 10 domande di geografia.<br>Se arrivi in fondo vinci un <b>buono per un trattamento ai capelli</b> 💇‍♀️</p>`);
+  button("Si parte! 🛸", () => ask(0));
+}
+
+function ask(i) {
+  const [text, answers, right, joke] = Q[i];
+  show(`<p>Domanda ${i + 1} di ${Q.length} 🌍</p>
+    <div class="bar"><i style="width:${(i + 1) * 100 / Q.length}%"></i></div><h2>${text}</h2>`);
+  const buttons = answers.map((a, k) => button(a, b => {
+    navigator.vibrate?.(k === right ? 60 : [120, 60, 120]);
+    if (k !== right) { b.className = "ko"; b.disabled = true; return; } // sbagliata: riprova la stessa domanda
+    buttons.forEach(x => x.disabled = true);
+    b.className = "ok";
+    app.insertAdjacentHTML("beforeend", `<p><b>${joke}</b></p>`);
+    setTimeout(() => i === Q.length - 1 ? win() : ask(i + 1), 1400);
+  }, ""));
+}
+
+function win() {
+  show(`<div class="big">${MASCOT}</div><h1>Complimenti, hai vinto un buono per un trattamento ai capelli!</h1>
+    <p>💇‍♀️✨ Fai uno screenshot e vai a riscuotere!</p>
+    <p><b>Buon Natale, Eleonora! ❤️</b></p>`);
+  rain(["🌺", "⭐", "🎄", "🎁", "✨"], 60);
+  button("Rigioca 🔁", start);
+}
+
+start();
+setInterval(() => rain(["❄️", "❄️", "🌺"], 1), 700);
+</script>
+</body>
+</html>
